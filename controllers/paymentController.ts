@@ -57,10 +57,11 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
       line_items: req.body.items.map((item: CartItem, i: number) => ({
         price_data: {
           currency: 'usd',
+          // Never trust the client's product text; it shows on the Stripe page and receipt
           product_data: {
-            name: item.name,
-            images: [`${FRONTEND_URL}/images/products/${item.image}`], // Stripe supports only a single image per product
-            description: item.purpose, // Additional description
+            name: products[i]!.name,
+            images: [`${FRONTEND_URL}/images/products/${products[i]!.image}`], // Stripe supports only a single image per product
+            description: products[i]!.purpose, // Additional description
             metadata: { productId: String(products[i]!._id) }, // Read back by the webhook to update stock
           },
           unit_amount: Math.round(products[i]!.price * 100), // Amount in cents * 100
