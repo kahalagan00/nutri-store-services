@@ -52,6 +52,16 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
       return;
     }
 
+    // Products turned off (by an admin, or sold out) can't be bought even if stock remains
+    const unavailable = products.find((product) => !product.availability);
+    if (unavailable) {
+      res.status(400).json({
+        status: 'error',
+        message: `${unavailable.name} is no longer available`,
+      });
+      return;
+    }
+
     // Total each product across lines, so the same product split over several
     // lines can't pass the stock check line by line
     const totals = new Map<string, number>();
