@@ -28,14 +28,39 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
     console.log('Create checkout session hit 📋');
     // console.log(req.body);
 
+    // Stripe needs 1 to 100 line items per checkout session
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 100) {
+      res.status(400).json({
+        status: 'error',
+        message: 'The cart must contain between 1 and 100 items',
+      });
+      return;
+    }
+
     // Otherwise "abc", 0 or -1 slip past the stock check below and Stripe rejects them
-    const badQuantity = req.body.items.some(
-      (item: CartItem) => !Number.isInteger(item.quantity) || item.quantity < 1
+    const badQuantity = items.some(
+      (item: CartItem) =>
+        !Number.isInteger(item?.quantity) || item.quantity < 1
     );
     if (badQuantity) {
       res.status(400).json({
         status: 'error',
         message: 'Each item quantity must be a whole number of at least 1',
+      });
+      return;
+    }
+
+    // A malformed ID would make findById throw a CastError
+    const badProductId = items.some(
+      (item: CartItem) =>
+        typeof item.productId !== 'string' ||
+        !mongoose.Types.ObjectId.isValid(item.productId)
+    );
+    if (badProductId) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Invalid product ID',
       });
       return;
     }
@@ -78,6 +103,20 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
       res.status(400).json({
         status: 'error',
         message: `Not enough stock for ${outOfStock.name}`,
+      });
+      return;
+    }
+
+    // Stripe's minimum charge is $0.50 USD; the line items below use the same cents math
+    const totalCents = products.reduce(
+      (sum, product, i) =>
+        sum + Math.round(product.price * 100) * items[i].quantity,
+      0
+    );
+    if (totalCents < 50) {
+      res.status(400).json({
+        status: 'error',
+        message: 'The order total must be at least $0.50',
       });
       return;
     }
