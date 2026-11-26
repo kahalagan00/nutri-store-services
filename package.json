@@ -37,7 +37,6 @@
     "@types/html-to-text": "^9.0.4",
     "@types/jsonwebtoken": "^9.0.7",
     "@types/pug": "^2.0.10",
-    "@types/stripe": "^8.0.416",
     "axios": "^1.7.7",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.5",

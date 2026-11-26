@@ -5,8 +5,6 @@ import mongoose from 'mongoose';
 import Product from '../models/productModel';
 import Order from '../models/orderModel';
 
-const FRONTEND_URL = 'https://jhuvnutrition.com'; // for production
-// const FRONTEND_URL = 'http://localhost:5173'; // for development
 
 type CartItem = {
   name: string;
@@ -19,8 +17,18 @@ type CartItem = {
 
 dotenv.config({ path: './config.env' });
 
-const stripe = new Stripe((process.env.STRIPE_SECRET_KEY as string) || '', {
-  apiVersion: '2023-08-16' as any,
+// Set FRONTEND_URL=http://localhost:5173 in config.env for development.
+// Defaults to production so a missing variable never sends customers to localhost
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://jhuvnutrition.com';
+
+// Checked here, not in server.ts: this runs when app.ts is imported, before
+// server.ts's own checks, and the Stripe SDK's error doesn't name the variable
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error('STRIPE_SECRET_KEY environment variable does not exist');
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: '2024-11-20.acacia', // The version this SDK (stripe v17) is typed for
 });
 
 const createCheckoutSession: RequestHandler = async (req, res) => {
