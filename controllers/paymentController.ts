@@ -28,6 +28,18 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
     console.log('Create checkout session hit 📋');
     // console.log(req.body);
 
+    // Otherwise "abc", 0 or -1 slip past the stock check below and Stripe rejects them
+    const badQuantity = req.body.items.some(
+      (item: CartItem) => !Number.isInteger(item.quantity) || item.quantity < 1
+    );
+    if (badQuantity) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Each item quantity must be a whole number of at least 1',
+      });
+      return;
+    }
+
     // Never trust the client's price; use the price stored in the database
     const products = await Promise.all(
       req.body.items.map((item: CartItem) => Product.findById(item.productId))
