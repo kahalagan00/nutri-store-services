@@ -108,12 +108,11 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
 
     res.json({ sessionId: session.id }); // Return session ID to frontend
   } catch (err) {
+    // Log the details server-side; Mongoose/Stripe error text can expose internals
+    console.error('Create checkout session failed 💥', err);
     res.status(500).json({
       status: 'error',
-      message:
-        err instanceof Error
-          ? err.message
-          : 'An error occured when trying to make payment with Stripe',
+      message: 'An error occured when trying to make payment with Stripe',
     });
   }
 };
