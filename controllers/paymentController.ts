@@ -52,9 +52,17 @@ const createCheckoutSession: RequestHandler = async (req, res) => {
       return;
     }
 
+    // Total each product across lines, so the same product split over several
+    // lines can't pass the stock check line by line
+    const totals = new Map<string, number>();
+    products.forEach((product, i) => {
+      const id = String(product._id);
+      totals.set(id, (totals.get(id) || 0) + req.body.items[i].quantity);
+    });
+
     // Reject before payment if there isn't enough stock
     const outOfStock = products.find(
-      (product, i) => product.stockQuantity < req.body.items[i].quantity
+      (product) => product.stockQuantity < totals.get(String(product._id))!
     );
     if (outOfStock) {
       res.status(400).json({
