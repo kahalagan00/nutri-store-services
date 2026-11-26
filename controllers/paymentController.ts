@@ -128,6 +128,13 @@ const paymentStatus: RequestHandler = async (req, res) => {
 
     console.log('PAYMENT STATUS HIT 💳');
 
+    // Only the user who created the session may see it. Same response as an
+    // unknown session, so other users can't tell whether an ID exists
+    if (session.metadata?.userId !== String(req.user?._id)) {
+      res.status(400).json({ error: 'Unable to retrieve session' });
+      return;
+    }
+
     if (session.payment_status === 'paid') {
       res.json({ status: 'success' });
     } else {
