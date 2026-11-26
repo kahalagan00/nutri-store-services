@@ -31,6 +31,11 @@ if (Number.isNaN(parseInt(process.env.JWT_COOKIE_EXPIRES_IN as string, 10))) {
   throw new Error('JWT_COOKIE_EXPIRES_IN must be a number of minutes');
 }
 
+// Without it Stripe webhooks can't be verified, so paid orders never update stock
+if (!process.env.STRIPE_WEBHOOK_SECRET) {
+  throw new Error('STRIPE_WEBHOOK_SECRET environment variable does not exist');
+}
+
 mongoose
   .connect(database)
   .then(() => console.log('Database connected successfully 👍'))

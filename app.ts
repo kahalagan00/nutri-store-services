@@ -15,6 +15,7 @@ import productRouter from './routes/productRoutes';
 import userRouter from './routes/userRoutes';
 import cartRouter from './routes/cartRoutes';
 import paymentRouter from './routes/paymentRoutes';
+import { stripeWebhook } from './controllers/paymentController';
 
 // Start express app
 const app = express();
@@ -87,6 +88,15 @@ app.use(((req: Request, res: Response, next: NextFunction): void => {
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev')); // Morgan logs HTTP request details
 }
+
+// Stripe webhook: must come before the rate limiter (Stripe sends from shared IPs)
+// and before the body parsers/sanitizers, which would alter the raw body that
+// the Stripe signature is checked against
+app.post(
+  '/api/v1/payment/webhook',
+  express.raw({ type: 'application/json' }),
+  stripeWebhook
+);
 
 // Limits the number of requests a user can make to the API
 // Uncomment during production mode so that there is a limit to the requests

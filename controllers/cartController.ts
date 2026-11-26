@@ -196,48 +196,8 @@ const clearCart: RequestHandler = async (req, res) => {
 
     console.log('Warning (clearCart) got Requested 🛒❌');
 
-    // Atomically decrement stock; the filter only matches if enough stock remains,
-    // so concurrent checkouts can't oversell
-    const decremented = [];
-    for (const item of doc.cartItems) {
-      const productDoc = await Product.findOneAndUpdate(
-        { _id: item.productId, stockQuantity: { $gte: item.quantity } },
-        { $inc: { stockQuantity: -item.quantity } },
-        { new: true }
-      );
-
-      if (!productDoc) {
-        // Roll back the items already decremented in this checkout
-        await Promise.all(
-          decremented.map(({ item }) =>
-            Product.updateOne(
-              { _id: item.productId },
-              { $inc: { stockQuantity: item.quantity } }
-            )
-          )
-        );
-
-        const exists = await Product.exists({ _id: item.productId });
-        res.status(exists ? 409 : 404).json({
-          status: 'error',
-          message: exists
-            ? `Not enough stock for ${item.name}`
-            : 'Product not found',
-        });
-        return;
-      }
-
-      decremented.push({ item, productDoc });
-    }
-
-    // Mark sold-out products as unavailable only once the whole cart succeeded
-    await Promise.all(
-      decremented
-        .filter(({ productDoc }) => productDoc.stockQuantity <= 0)
-        .map(({ productDoc }) =>
-          Product.updateOne({ _id: productDoc._id }, { availability: false })
-        )
-    );
+    // Stock is decremented by the Stripe webhook once payment succeeds
+    // (paymentController.stripeWebhook), never here
 
     doc.cartItems = [];
     doc.totalPrice = 0;
@@ -287,15 +247,6 @@ const removeItemFromCart: RequestHandler = async (req, res) => {
       throw new Error('Product is not inside the cart');
     }
 
-    // # Product Operations
-    // Re-update stockQuantity
-    productDoc.stockQuantity += productInCart?.quantity;
-
-    // Re-update availability based on updated stockQuantity
-    if (!productDoc.availability && productDoc.stockQuantity > 0) {
-      productDoc.availability = true;
-    }
-
     // # Cart Operations
     const updatedCartItems = doc.cartItems.filter(
       (item) =>
@@ -312,7 +263,6 @@ const removeItemFromCart: RequestHandler = async (req, res) => {
       doc.totalPrice = 0;
     }
 
-    await productDoc.save();
     await doc.save();
 
     console.log('Warning (removeItemFromCart) got Requested ↩ 🛒');
