@@ -169,17 +169,30 @@ const paymentStatus: RequestHandler = async (req, res) => {
     // Only the user who created the session may see it. Same response as an
     // unknown session, so other users can't tell whether an ID exists
     if (session.metadata?.userId !== String(req.user?._id)) {
-      res.status(400).json({ error: 'Unable to retrieve session' });
+      res.status(404).json({ error: 'Session not found' });
       return;
     }
 
     if (session.payment_status === 'paid') {
       res.json({ status: 'success' });
+    } else if (session.status === 'expired') {
+      // Never paid and can't be paid anymore; tells the frontend to stop polling
+      res.json({ status: 'expired' });
     } else {
       res.json({ status: 'pending' });
     }
   } catch (err) {
-    res.status(400).json({ error: 'Unable to retrieve session' });
+    if (
+      err instanceof Stripe.errors.StripeInvalidRequestError &&
+      err.code === 'resource_missing'
+    ) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+
+    // Stripe outage, bad API key, network error, etc.
+    console.error('Payment status failed 💥', err);
+    res.status(500).json({ error: 'Unable to retrieve session' });
   }
 };
 
